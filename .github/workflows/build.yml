@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -23,10 +23,17 @@ jobs:
           (
             set -e
             python3 localize.py
-            npx --yes @tauri-apps/cli@2 android init --ci
-            npx --yes @tauri-apps/cli@2 icon app-icon.png
+            sleep 45
+            python3 localize.py
+            sleep 90
+            python3 localize.py
+            npm init -y
+            npm pkg set scripts.tauri=tauri
+            npm install --save-dev @tauri-apps/cli@2
+            npm run tauri -- android init --ci
+            npm run tauri -- icon app-icon.png
             sed -i 's|>AkamiEven<|>أغنيّة الجليد والنّار<|g' src-tauri/gen/android/app/src/main/res/values/strings.xml
-            npx --yes @tauri-apps/cli@2 android build --debug --apk --target aarch64
+            npm run tauri -- android build --debug --apk --target aarch64
             cp "$(find src-tauri/gen/android -name '*.apk' | head -n 1)" got.apk
           ) 2>&1 | tee log.txt || {
             echo "::error::$(grep -v '^ *Compiling' log.txt | tail -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
