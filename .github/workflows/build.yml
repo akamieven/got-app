@@ -9,36 +9,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-node@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          node-version: "22"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
+          gradle-version: "8.10.2"
       - run: unzip -o got-app.zip -d app
       - run: |
           set -o pipefail
           cd app
-          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          (
-            set -e
-            python3 localize.py
-            sleep 45
-            python3 localize.py
-            sleep 90
-            python3 localize.py
-            npm init -y
-            npm pkg set scripts.tauri=tauri
-            npm install --save-dev @tauri-apps/cli@2
-            npm run tauri -- android init --ci
-            npm run tauri -- icon app-icon.png
-            sed -i 's|>AkamiEven<|>أغنيّة الجليد والنّار<|g' src-tauri/gen/android/app/src/main/res/values/strings.xml
-            npm run tauri -- android build --debug --apk --target aarch64
-            cp "$(find src-tauri/gen/android -name '*.apk' | head -n 1)" got.apk
-          ) 2>&1 | tee log.txt || {
-            echo "::error::$(grep -v '^ *Compiling' log.txt | tail -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          python3 fetch.py
+          gradle --no-daemon assembleRelease 2>&1 | tee log.txt || {
+            echo "::error::$( (grep -E '^e:|error:|wrong' log.txt; tail -n 25 log.txt) | head -n 60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           }
+          cp app/build/outputs/apk/release/app-release.apk got.apk
       - uses: actions/upload-artifact@v4
         with:
           name: got-apk
